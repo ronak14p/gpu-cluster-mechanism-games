@@ -1,0 +1,20 @@
+cff-version: 1.2.0
+message: "Please cite the manuscript and accompanying formalization."
+title: "Incentive-Compatible Allocation, Preemption, and Congestion Games in Heterogeneous GPU Compute Clusters"
+type: software
+authors:
+  - family-names: Patel
+    given-names: Ronak
+    affiliation: Avon Labs
+date-released: "2026-12-17"
+license: MIT
+preferred-citation:
+  type: unpublished
+  license: CC-BY-4.0
+  authors:
+    - family-names: Patel
+      given-names: Ronak
+      affiliation: Avon Labs
+  title: "Incentive-Compatible Allocation, Preemption, and Congestion Games in Heterogeneous GPU Compute Clusters"
+  year: 2026
+  month: 12

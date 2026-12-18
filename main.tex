@@ -1,0 +1,691 @@
+\documentclass[11pt]{article}
+\usepackage[margin=1in]{geometry}
+\usepackage{amsmath,amssymb,amsthm,booktabs,longtable,array}
+\usepackage[colorlinks=true,linkcolor=blue,citecolor=blue,urlcolor=blue]{hyperref}
+\setlength{\emergencystretch}{2em}
+\setlength{\parskip}{3pt}
+\setlength{\parindent}{1em}
+\newtheorem{theorem}{Theorem}[section]
+\newtheorem{prop}[theorem]{Proposition}
+\newtheorem{cor}[theorem]{Corollary}
+\theoremstyle{definition}
+\newtheorem{example}[theorem]{Example}
+\newcommand{\decl}[1]{\texttt{#1}}
+\newcommand{\R}{\mathbb R}
+\newcommand{\NE}{\mathrm{NE}}
+\newcommand{\PoA}{\mathrm{PoA}}
+\newcommand{\PoS}{\mathrm{PoS}}
+\newcommand{\OPT}{\mathrm{OPT}}
+\title{Incentive-Compatible Allocation, Preemption, and Congestion Games in Heterogeneous GPU Compute Clusters}
+\author{Ronak Patel\\Avon Labs}
+\date{December 2026}
+\begin{document}
+\maketitle
+\begin{abstract}
+An accelerator reservation can carry three different promises. It can assign
+throughput, insure a job against interruption, and specify how the job reaches
+a congested accelerator. We study when these promises can coexist. A
+single-parameter allocation theorem identifies the payment for throughput
+after memory eligibility is fixed. An interruption contract admits an exact
+funding test involving the minimum urgency covered, useful work per epoch
+and residual pivot revenue. In a normalized two-tier routing model, a common
+speed and migration boundary maximizes inefficiency in both divisible and
+two-job traffic. At that boundary equilibrium selection matters only for
+the latter. We also give finite witnesses for the classical affine routing
+bounds of $5/2$ and $4/3$, and an explicit settlement rule under which marginal
+routing charges preserve participation. The analysis comprises 65 Lean
+theorems and independent rational checks. Its guarantees concern a
+rate model with separable contracts and fixed routing demand.
+\end{abstract}
+
+\section{Introduction}
+Consider a job that fits on a high-memory GPU but cannot launch on the
+cheapest available card. Its eligibility changes what other jobs must
+give up to serve it. Once admitted, the same job might checkpoint to free
+a slot for a short inference burst. Copying its state can then occupy the
+very link another job needs to reach an idle accelerator. A scheduler that
+treats each of these decisions as a throughput ranking has no way to tell
+whether the resulting contract pays for the interruption or whether
+uncoordinated routing wastes the additional capacity.
+
+We separate the private value of useful work from the private loss attached
+to interruption. This yields two distinct monetary cutoffs. The first is
+the opportunity cost a job imposes on other bidders. The second is the
+maximum buyback consistent with a strict improvement over a reserved
+service benchmark. Even a socially productive interruption may violate the
+second cutoff. We give a joint test that also accounts for fixed operating
+costs. The test makes the weakest admitted urgency floor an explicit design
+variable.
+
+The routing analysis distinguishes simultaneous use of several resources
+from a choice between two machines. A route may need both a compute slot
+and a memory path. With such bundles an atomic equilibrium can attain
+$5/2$ times optimal cost. In the two-machine family the exact worst ratio
+is smaller. We derive both extremal equilibrium costs as functions of speed
+and migration friction and locate the tie that separates them. These
+statements specify the strategy space as well as the latency law. A speed
+ratio alone cannot describe which memory paths a job can use.
+
+The final construction nets routing charges against admission payments
+and treats buybacks as separately funded commitments. We specify the
+order of decisions because an unconditional refund of a marginal toll
+at the instant of routing would remove the routing incentive.
+
+\section{Related Work}
+Myerson's single-parameter payment characterization \cite{myerson} and
+the pivot mechanism of Vickrey, Clarke and Groves \cite{vickrey,clarke,groves}
+supply the allocation foundations. Our payment proof compares two rent
+functions on a uniform mesh. It permits discontinuous monotone service,
+including a jump when a job clears a priority threshold. We use a
+zero-service alternative to make the outside option explicit.
+
+Rosenthal \cite{rosenthal} constructs a potential for finite congestion
+games. Wardrop \cite{wardrop} gives the nonatomic equilibrium principle.
+The constants in the affine bounds are classical
+\cite{ck,rt}. We use the smoothness formulation \cite{roughgarden} and
+prove the local inequalities, their aggregation, and equality certificates
+in the same formal development. The toll proof retains the quadratic
+remainder in the social-cost comparison. It applies to a variational
+inequality on a stated feasible set.
+
+Heterogeneity-aware scheduling in Gavel \cite{gavel} motivates measuring
+allocations by useful throughput. Our speed parameter is public and
+tier-specific. Workload-dependent speed estimation is outside the model.
+Yi, Kondo and Andrzejak \cite{yi} study checkpointing under changing spot
+prices. Here interruption incidence is exogenous. The design question is
+which private disruption costs can be covered when a checkpoint and a
+restart consume part of each unit of rented time. The results below are
+analytic and do not use measured GPU traces.
+
+\section{Heterogeneous GPU Allocation Mechanisms}
+Let $I$ and $M$ be finite sets of jobs and tiers. Job $i$ has a public
+demand cap $d_i$, public VRAM requirement $h_i$, and private value
+$v_i\ge0$ per throughput unit. Tier $m$ supplies speed $s_m$, memory $H_m$
+and time capacity $K_m$. All physical quantities are nonnegative.
+A fractional assignment $x$ satisfies
+\[
+ x_{im}\ge0,\qquad x_{im}>0\Rightarrow h_i\le H_m,\qquad
+ \sum_m x_{im}\le d_i,\qquad \sum_i x_{im}\le K_m.
+\]
+Service is $Q_i(x)=\sum_m s_m x_{im}$ and gross welfare is
+$W(x)=\sum_i v_iQ_i(x)$. An indivisible scheduler may restrict this set
+to a public menu. We assume the maxima used by the scheduler are attained.
+The proofs take the maximizing inequalities as inputs and require no
+uniqueness or differentiability.
+
+\subsection{Prices for a single throughput coordinate}
+Hold all rival reports fixed. Write $q(v)$ for service, $t(v)$ for the
+payment to the cluster, and $U(v)=vq(v)-t(v)$. Dominant-strategy incentive
+compatibility (DSIC) means $U(v)\ge vq(w)-t(w)$ for every nonnegative
+report $w$ and type $v$. Individual rationality (IR) requires $U(v)\ge0$.
+
+\begin{prop}[Rent increments]\label{p:rent}
+DSIC is equivalent to the following sandwich for $0\le x\le y$,
+\[
+ (y-x)q(x)\le U(y)-U(x)\le(y-x)q(y).
+\]
+It implies nondecreasing service. For monotone $q$ the same sandwich
+holds for $A(v)=\int_0^v q(z)\,dz$.
+\end{prop}
+\begin{proof}
+Evaluate the two possible deviations across $x,y$ and rearrange.
+Conversely, order the two reports and use the appropriate side.
+For distinct endpoints divide by their positive separation.
+Monotonicity bounds the integrand on the interval by its endpoint
+values. In Lean the integrand is extended to $q(\max(z,0))$ on $\R$.
+\end{proof}
+
+\begin{theorem}[Continuous payment identity]\label{t:payment}
+For nonnegative service, DSIC and IR hold exactly when $q$ is
+nondecreasing on $[0,\infty)$, $t(0)\le0$, and
+\[
+ t(v)=vq(v)-A(v)+t(0)\qquad(v\ge0).
+\]
+\end{theorem}
+\begin{proof}
+Let $U,F$ satisfy the sandwich with the same $q$. For mesh width
+$\eta\ge0$, induction on $n$ gives
+\[
+ U(n\eta)-U(0)-F(n\eta)+F(0)
+ \le \eta\{q(n\eta)-q(0)\}.
+\]
+Indeed the increment of the left side is bounded by the width times
+the last service increment. These bounds telescope. For $\eta=v/n$,
+any strictly positive difference of rents at $v$ contradicts this bound
+by choosing an integer larger than $v(q(v)-q(0))$ divided by the
+difference. Interchange $U,F$ and set $F=A$. IR at zero fixes the sign
+of the remaining constant. Conversely the proposed rent has the
+sandwich and is bounded below by $-t(0)$.
+\end{proof}
+
+\begin{theorem}[Discrete admission]\label{t:step}
+For $k>0$, $a\ge0$ and $q(v)=a\mathbf1_{\{v\ge k\}}$, all DSIC and IR
+tariffs have the form $t(v)=t(0)+ka\mathbf1_{\{v\ge k\}}$ with
+$t(0)\le0$, and every such tariff works.
+\end{theorem}
+\begin{proof}
+Two reports delivering the same service must have the same payment by
+the reciprocal incentive inequalities. Subtract the losing payment.
+IR at $k$ bounds the winning increment $b$ by $ka$ and a deviation at
+zero gives $b\ge0$. If $b<ka$, then $a>0$ and $(b+ka)/(2a)$ is a
+losing type that benefits from winning. At equality the sign of
+$a(v-k)$ gives the correct choice on each side.
+\end{proof}
+
+\subsection{Externalities, expenditure and access}
+For a designated job write $Q=Q_i$, $O(x)=\sum_{j\ne i}v_jQ_j(x)$.
+Let $H$ be the largest rival welfare with this job removed. An allocation
+maximizing $vQ+O$ at report $v$ pays the pivot charge $H-O(x)$.
+
+\begin{theorem}[Tier pivot]\label{t:pivot}
+A gross-welfare maximizer solves the designated job's objective above.
+Deleting that job's row preserves feasibility and sets its service to
+zero. The pivot mechanism is efficient for a fixed operating cost,
+DSIC, IR when a feasible zero-service outcome achieves $H$, and free of
+positive transfers whenever $O(x)\le H$ on the feasible set.
+\end{theorem}
+\begin{proof}
+Split the finite welfare sum at $i$. Deletion weakly reduces every
+column sum and leaves the other rows unchanged. Thus for the fractional
+menu the rival bound follows by evaluating the deleted allocation.
+Truthful utility is $vQ(x)+O(x)-H$. The optimizer dominates the
+allocation selected at every misreport and the zero-service outcome.
+Subtracting a fixed cost leaves the welfare ordering unchanged.
+\end{proof}
+
+\begin{prop}[Recovery and impossibility]\label{p:budget}
+Write $H_i,O_i$ for outside and realized rival welfare. The cluster
+covers fixed cost $C_0$ exactly when
+\[
+ C_0+\sum_i O_i\le\sum_i H_i.
+\]
+On a single-job menu serving the same amount at every report, every
+DSIC, IR tariff runs a strict deficit for every $C_0>0$.
+\end{prop}
+\begin{proof}
+Sum the pivot charges. On the constant menu a deviation to zero gives
+$t(v)\le t(0)\le0$. Zero payment meets zero cost, so the obstruction
+begins immediately above zero. This rules out universal recovery on a
+domain containing the constant-service instance. It allows recovery on
+competitive profiles. The efficient rule here conditions on an already
+operating cluster.
+\end{proof}
+
+\begin{theorem}[Physical sharing frontier]\label{t:envy}
+Two jobs value a divisible unit at $a\ge b>0$. Requiring both shares
+to be at least $f\in[0,1/2]$ gives maximum welfare $a-f(a-b)$, equal
+to unrestricted welfare exactly when $f=0$ or $a=b$. Envy-freeness
+of the physical allocation requires and suffices for equal shares.
+\end{theorem}
+\begin{proof}
+If the first job receives $z$, the objective $b+(a-b)z$ is maximized
+at $1-f$. Both envy inequalities reduce to opposite weak comparisons
+of $z$ and $1-z$. This is envy of service before transfers. A fixed
+equal split can itself be truthful. The conflict proved here concerns
+unrestricted efficiency.
+\end{proof}
+
+\section{Spot-Reserved Preemption \& Checkpointing Games}
+Normalize a reserved epoch to one unit of useful work at price $r>0$.
+Spot rents at $\gamma r$, $0<\gamma<1$. Each epoch pays checkpoint
+overhead $\delta$ and with probability $p\in(0,1]$ loses an additional
+$\kappa$ to migration or restart. We take $\delta,\kappa\ge0$ and
+$\delta+\kappa\le1$ for physical epochs. The private disruption cost
+$u\ge0$ is measured in money per event. It excludes the lost work
+already charged through the rate.
+
+\begin{prop}[Completion accounting]\label{p:work}
+The useful rate and generalized completion bill for work $w$ are
+\[
+ e=(1-p)(1-\delta)+p(1-\delta-\kappa)=1-\delta-p\kappa,\quad
+ B_S(w)=\frac{w}{e}(\gamma r+pu)
+\]
+when $e>0$. Reserved completion costs $wr$.
+\end{prop}
+\begin{proof}
+Weight the two epoch outputs by their probabilities. In the divisible
+rate model the exposure time solves $te=w$, so multiplying exposure
+by expected expense per epoch gives the bill. This is exact for the
+mean-rate contract. A discrete random stopping time can carry an
+additional overshoot term.
+\end{proof}
+
+\begin{theorem}[Tier selection and the loss barrier]\label{t:choice}
+Set $M=r(1-\gamma-\delta-p\kappa)$. With positive rate, spot is weakly
+preferred for positive work exactly when $u\le M/p$, and strictly
+preferred exactly when $u<M/p$. For independent jobs facing fixed terms,
+the pure Nash profiles assign spot below this cutoff and reserved above
+it, with either choice at equality. No nonnegative urgency strictly
+prefers spot exactly when $\delta+p\kappa\ge1-\gamma$.
+\end{theorem}
+\begin{proof}
+Multiply the per-unit comparison by $e$ and isolate $pu$. Each job
+has only the two options and no unilateral effect on another job's
+terms. The most favorable type for spot is zero, which yields the
+last equivalence.
+\end{proof}
+
+\subsection{An optional interruption contract}
+Consider a separate decision after admission. A dispatcher values freeing
+a slot at $a$ per event relative to static partitioning. It posts a
+buyback $b$ and interrupts a consenting job when the reported disruption
+cost is at most a cutoff $k$. The job's incremental payoff per event is
+$b-u$ if interrupted and zero otherwise. The event surplus is $a-u$,
+since a buyback transfers money. A procurement office additionally caps
+the all-in spot expenditure per useful unit at strictly less than $r$.
+This cap counts the funded rebate as an expense. The tier comparison
+above describes an uninsured job, while the office compares funded
+packages.
+
+\begin{prop}[Truthful buyback]\label{p:rebate}
+For $k\ge0$ truthful reporting is weakly dominant for every nonnegative
+urgency exactly when $b=k$. Truthful incremental payoff is then nonnegative.
+\end{prop}
+\begin{proof}
+Type $k$ may refuse, so $b\ge k$. If $b>k$, type $(k+b)/2$ benefits
+from reporting $k$. Conversely the truthful decision accepts exactly
+when the incremental payoff is nonnegative.
+\end{proof}
+
+\begin{theorem}[Strict gain window]\label{t:window}
+Fix a minimum covered type $L\ge0$. Require positive service, a
+nonempty interval $[L,b]$, $\gamma r+pb<re$, and strictly positive
+expected gain $p(a-u)$ for each covered type. With truthful buyback
+these requirements are equivalent to
+\[
+ e>0,\qquad L\le b<\min\{a,M/p\}.
+\]
+Such a contract exists exactly when $e>0$, $L<a$ and $pL<M$.
+For $r\kappa+L>0$ the last condition is
+\[
+ p<\frac{r(1-\gamma-\delta)}{r\kappa+L}.
+\]
+\end{theorem}
+\begin{proof}
+Test gain at $u=b$, the least favorable covered type. Multiply the
+budget inequality out and divide by $p$. Both upper bounds are strict.
+Testing $b=L$ proves sufficiency for existence. Rearrangement gives
+the hazard frontier. At either excluded upper endpoint the corresponding
+strict guarantee vanishes. Positive service excludes starvation in the
+rate model only.
+\end{proof}
+
+\begin{cor}[Funded coverage]\label{c:fund}
+Given available receipts $B$ and committed cost $C$, covering one
+expected buyback as well is possible exactly when
+\[
+ e>0,\quad L<a,\quad pL<M,\quad C+pL\le B .
+\]
+\end{cor}
+\begin{proof}
+The minimum admissible payment $b=L$ minimizes the reserve $pb$.
+Here $C$ includes all commitments being tested except this reserve.
+One can use total pivot receipts for $B$ when all other costs have been
+included in $C$. A guarantee over multiple simultaneous buybacks
+requires accounting for each liability.
+\end{proof}
+
+\section{Heterogeneous Cluster Congestion, PoA/PoS \& Tolls}
+A resource may represent a GPU queue, a memory channel or a copy engine.
+Write $\ell_j(x)=a_jx+b_j$ with nonnegative coefficients. For instance,
+a time per unit of work $1/s_j$ can be included in $b_j$, and $a_j$
+can measure the delay per competing stream. The proofs allow arbitrary
+such coefficients. Social cost is $D(x)=\sum_j x_j\ell_j(x_j)$.
+For a positive minimum cost, $\PoA$ and $\PoS$ divide the largest
+and smallest equilibrium costs by that minimum. We state universal
+upper bounds as inequalities to include zero-cost optima.
+
+\subsection{Atomic bundles}
+Each player $i$ selects a Boolean incidence vector $X_i$ from a
+nonempty menu $A_i$ on a finite resource set. Let $x_j=\sum_i X_{ij}$
+and $d_i(X)=\sum_j X_{ij}\ell_j(x_j)$. Switching a route can change
+several loads at once. The Nash test uses the new loads.
+
+\begin{theorem}[Finite improvement]\label{t:potential}
+Total bills equal $D(x)$. The function
+\[
+ \Phi(X)=\sum_j \left(a_j x_j(x_j+1)/2+b_jx_j\right)
+\]
+has change exactly equal to the deviator's bill change. Strict
+improvement is well-founded in the direction of decreasing potential
+and a pure Nash equilibrium exists.
+\end{theorem}
+\begin{proof}
+Exchange the two finite sums for the first claim. Excluding player $i$
+from the load sum gives $x'_j=x_j-X_{ij}+Z_j$ for replacement $Z$.
+Adding a user increments the potential by $\ell_j(x_j+1)$ and dropping
+one decrements it by $\ell_j(x_j)$. Unchanged bits cancel. Summing the
+four cases proves exactness. Strict decrease on the finite profile set
+is well-founded. A minimizer over feasible profiles exists by finiteness
+and product feasibility, and no feasible unilateral move can improve it.
+\end{proof}
+
+\begin{theorem}[Atomic smoothness]\label{t:atomic}
+For every pure equilibrium $X$ and feasible comparison $Y$,
+$2D(x)\le5D(y)$. The smoothness parameters are $(5/3,1/3)$.
+\end{theorem}
+\begin{proof}
+For nonnegative integers $m,n$,
+\[
+ 3n(m+1)\le m^2+5n^2.
+\]
+For $n=0$ this follows from a square. For $n=1$ the slack is
+$(m-1)(m-2)$ and integrality excludes its negative interval.
+For $n\ge2$ four times the slack equals
+$(2m-3n)^2+11n^2-12n$. Multiplying by the slope and adding the
+nonnegative intercept slack yields
+\[
+ 3n\ell_j(m+1)\le m\ell_j(m)+5n\ell_j(n).
+\]
+On a unilateral switch to $Y_i$ every newly used resource has load at
+most $x_j+1$. Sum the deviation bills, bounded above by
+$\sum_j y_j\ell_j(x_j+1)$. Nash bounds that same sum below by $D(x)$.
+Cancel the common copy of $D(x)$ in the resulting inequality.
+\end{proof}
+
+\begin{example}[Three jobs and six resources]\label{e:cross}
+Index three compute queues $A_i$ and three memory paths $B_i$ cyclically.
+Every latency equals load. Job $i$ may use its home bundle
+$\{A_i,B_i\}$ or the two other compute queues and $B_{i+1}$.
+All-cross is Nash with cost $15$ and all-home is optimal with cost $6$.
+\end{example}
+\begin{proof}
+Crossing loads each compute queue twice and each memory path once.
+A player pays $2+2+1=5$ and switching home would cost $3+2=5$.
+At home all loads are one. The preceding bound with the cross
+equilibrium gives a lower bound of six on every feasible cost.
+This witness relies on bundles and unilateral indifference.
+\end{proof}
+
+\subsection{Divisible demand}
+Let $S$ be a set of feasible aggregate flows. We use the Wardrop
+variational inequality as the equilibrium definition,
+\[
+ x\in S,\qquad \sum_j (x_j-y_j)\ell_j(x_j)\le0\quad(y\in S).
+\]
+For ordinary splittable paths this expresses that routing flow to
+alternative paths at current delays cannot lower the bill. All
+general statements condition on the indicated equilibrium.
+
+\begin{theorem}[Fluid smoothness]\label{t:fluid}
+For nonnegative equilibrium flow $x$ and feasible $y$,
+$3D(x)\le4D(y)$. The smoothness parameters are $(1,1/4)$.
+\end{theorem}
+\begin{proof}
+The difference $m\ell_j(m)+4n\ell_j(n)-4n\ell_j(m)$ equals
+$a_j(m-2n)^2+b_jm\ge0$. Sum this inequality and use
+$D(x)\le\sum_j y_j\ell_j(x_j)$.
+\end{proof}
+
+\subsection{Speed and migration envelopes}
+Normalize work so that its baseline time on the fast device is $1/2$.
+Let $\rho=s_{\rm fast}/s_{\rm slow}\ge1$ and $\tau\ge0$ denote the
+slow-path migration overhead. The offload lane has dedicated service
+with delay $c=\rho/2+\tau$. The fast path has congestion delay $x$
+at mass $x$ and unit delay at full load. This stylized law takes the
+fast delay entirely from contention. The baseline time calibrates the
+offload quote. In particular it is not added again to $x$.
+These conventions fix a family, including the slope and demand scale.
+
+\begin{theorem}[Divisible envelope]\label{t:envelope}
+For a unit mass the unique equilibrium share and the optimal fast
+share are $x_E=\min(c,1)$ and $x_*=\min(c/2,1)$. With
+$J(x)=x^2+c(1-x)$,
+\[
+ \PoA=\PoS=\frac{J(x_E)}{J(x_*)}=
+ \begin{cases}
+ 4/(4-c)&c\le1,\\
+ 4/[c(4-c)]&1<c\le2,\\
+ 1&c>2.
+ \end{cases}
+\]
+The peak is $4/3$ exactly on $\rho+2\tau=2$.
+\end{theorem}
+\begin{proof}
+Positive fast mass requires $x\le c$, while positive slow mass
+requires $c\le x$. These implications uniquely determine $x_E$.
+Completing the square gives $J(t)\ge J(x_*)+(t-x_*)^2$ on $[0,1]$,
+also when the unconstrained minimizer exceeds one. Substitution gives
+the three branches. In the middle branch $c(4-c)>3$ for $1<c\le2$.
+In the first branch equality with $4/3$ requires $c=1$.
+\end{proof}
+
+\begin{theorem}[Two indivisible jobs]\label{t:two}
+Now give each of two jobs fast latency $n/2$ at fast occupancy $n$ and
+slow latency $c$. Put $K(n)=n^2/2+(2-n)c$ and
+$K_*=\min(c+1/2,2)$. Then
+\[
+ \PoS=\frac{K(n_-)}{K_*},\quad
+ \PoA=\frac{K(n_+)}{K_*},\quad
+ n_-=\begin{cases}1&c\le1\\2&c>1,\end{cases}\qquad
+ n_+=\begin{cases}1&c<1\\2&c\ge1.\end{cases}
+\]
+Every equilibrium costs at most $4K_*/3$, with equality exactly at
+$c=1,n=2$.
+\end{theorem}
+\begin{proof}
+If $n>0$, staying fast requires $n/2\le c$. If $n<2$, staying slow
+requires $c\le(n+1)/2$. Thus zero is feasible as an equilibrium only
+at $c=1/2$, one exactly for $c\le1$, and two exactly for $c\ge1$.
+Compare $2c,c+1/2,2$ to obtain $K_*$. At $c=1/2$ the zero and one
+occupancies have equal cost. At $c=1$ the one and two occupancies have
+different costs. Comparing the three cases gives the claimed extrema
+and equality test. In particular the upper envelope is attained by an
+actual profile at every parameter pair.
+\end{proof}
+
+\subsection{Marginal tolls and settlement}
+\begin{theorem}[Toll alignment]\label{t:toll}
+For divisible demand, charge $a_jx_j$ in addition to latency on link
+$j$. Every equilibrium for perceived delays $2a_jx_j+b_j$ satisfies
+\[
+ D(x)+\sum_j a_j(y_j-x_j)^2\le D(y)\qquad(y\in S).
+\]
+Thus the equilibrium is optimal and its ratio to a positive optimum
+equals one.
+\end{theorem}
+\begin{proof}
+The difference of the two link costs equals
+$(y_j-x_j)(2a_jx_j+b_j)+a_j(y_j-x_j)^2$.
+The first terms sum to a nonnegative quantity by the tolled variational
+inequality. The remainder also shows why positive slopes penalize
+departures from the equilibrium load.
+\end{proof}
+
+\begin{theorem}[Inclusive settlement and joint incentives]\label{t:joint}
+Let $P=H-O(z)$ be the pivot charge at allocation $z$. With contractual
+routing charge $q$, set the admission settlement to $P-q$.
+Assume a feasible excluded outcome attaining $H$. Participation is
+individually rational and settlement is nonnegative exactly when
+$q\le P$. For fixed nonnegative $p,b$ and independent allocation and
+buyback reports, truthful reporting jointly maximizes
+\[
+ vQ(z)-q-(P-q)+p(b-u)\mathbf1_{\{\widehat u\le b\}} .
+\]
+\end{theorem}
+\begin{proof}
+Cancel the quoted charge. The allocation term is pivot utility,
+and the second term is independently maximized by reporting $u$.
+The comparison allows a different quote under a different bid.
+Nonnegative settlement is equivalent to the stated cap.
+\end{proof}
+
+\begin{theorem}[Coupled improvement]\label{t:stable}
+Assume the preceding participation conditions, a viable contract with
+$L\le u\le b$, $p>0$, and a tolled equilibrium $x$ on a fixed flow set.
+For the excluded allocation $w$ and any feasible static routing $y$,
+truthful net utility is nonnegative and
+\[
+ vQ(w)+O(w)-D(y)
+ <vQ(z)+O(z)-D(x)+p(a-u).
+\]
+\end{theorem}
+\begin{proof}
+Add the pivot and buyback participation bounds. Allocation weakly
+improves gross welfare, marginal routing weakly lowers real cost, and
+the covered event has strictly positive expected gain. Transfers
+cancel in welfare. Fixed overhead is common to both sides.
+\end{proof}
+The routing charge in the settlement is the assigned equilibrium
+quote. One implementation fixes the credit before route choice and
+charges any subsequent route at its posted marginal price. The credit
+then remains fixed under a route deviation. The joint reporting
+comparison evaluates assigned service. It does not reimburse a
+deviating router's realized bill. This timing is an institutional
+interpretation of the separate incentive inequalities.
+
+\section{Worked Quantitative Examples \& Phase Boundaries}
+\begin{example}[A vacant rival slot]\label{e:budget}
+Take $C_0=1$ and realized rival welfare zero. An outside option of
+zero gives zero receipts, whereas an outside option of one covers
+cost exactly. For unit supply and values $3,1$, equal service yields
+$2$ instead of $3$. The former calculation concerns payments and the
+latter concerns physical work.
+\end{example}
+
+\begin{example}[The last affordable interruption]\label{e:rebate}
+Let $p=1/4,\delta=1/8,\kappa=1/2,\gamma=1/2,r=4$ and set
+$a=5,L=1$. Useful rate is $3/4$ and the per-work spot bill at
+$u=1$ is $3$. The funded ceiling $M/p=4$ binds before the gain
+ceiling. A buyback of $3$ is viable. At $4$ the all-in package
+ties reserved service and loses strict eligibility.
+\end{example}
+
+\begin{example}[One boundary, two equilibrium sets]\label{e:tie}
+Take $\rho=3/2$ and $\tau=1/4$. The slow quote is one. The fluid
+link pair $(x,1)$ has equilibrium fast share one and tolled share
+$1/2$. The two-job model has two equilibrium occupancies. The table
+reports real costs, excluding transfers.
+\end{example}
+\begin{center}
+\begin{tabular}{@{}lcccc@{}}
+\toprule
+Traffic & Optimal cost & Worst equilibrium cost & $\PoS$ & $\PoA$\\
+\midrule
+Divisible & $3/4$ & $1$ & $4/3$ & $4/3$\\
+Two jobs & $3/2$ & $2$ & $1$ & $4/3$\\
+\bottomrule
+\end{tabular}
+\end{center}
+For the divisible witness both used toll-adjusted delays equal one
+at the optimal split. On the untolled all-fast flow the unused lane
+ties the used lane. These comparisons certify the full variational
+inequalities against every split. For the two jobs, selecting the
+one-fast equilibrium eliminates the loss without a toll. The two
+rows use different units of aggregate demand.
+
+\section{Lean 4 Formalization \& Theorem-to-Declaration Map}
+Lean 4.33.1 and Mathlib v4.33.1 check the results over real numbers
+and finite types. The entry module imports the synthesis file, which
+imports the other three modules. All declarations below have prefix
+\texttt{GPU.} The letters A, P, C and S denote respectively
+\texttt{Allocation}, \texttt{Preemption}, \texttt{Congestion} and
+\texttt{Synthesis}. A row lists the declarations specific to that
+result. Later rows also use earlier results. The accompanying audit
+queries each theorem's dependencies. The independent checker enumerates
+finite menus and evaluates rational grids, including equalities at
+discontinuous choices. These finite checks supplement the universal
+proofs.
+
+\begingroup
+\small
+\renewcommand{\arraystretch}{1.15}
+\begin{longtable}{@{}ll>{\raggedright\arraybackslash}p{0.73\linewidth}@{}}
+\toprule
+Result & File & Lean declarations\\
+\midrule
+\endhead
+\ref{p:rent}& A & \decl{incentiveSlopes}, \decl{orderedService}, \decl{integralSlopes}\\
+\ref{t:payment}& A & \decl{meshBound}, \decl{rentBound}, \decl{myerson}\\
+\ref{t:step}& A & \decl{criticalPrice}, \decl{flatPayment}, \decl{binaryTariff}\\
+\ref{t:pivot}& A & \decl{tierPivot}, \decl{dropJob}, \decl{tierEfficiency}, \decl{pivotTruth}, \decl{pivotIR}, \decl{pivotTransfers}\\
+\ref{p:budget}& A & \decl{costRecovery}, \decl{monopolyDeficit}\\
+\ref{t:envy}& A & \decl{sharingLoss}, \decl{envyBoundary}\\
+\ref{p:work}& P & \decl{usefulWork}, \decl{completionBill}\\
+\ref{t:choice}& P & \decl{tierChoice}, \decl{strictChoice}, \decl{tierNash}, \decl{lossBarrier}\\
+\ref{p:rebate}& P & \decl{rebateIC}, \decl{rebateIR}\\
+\ref{t:window}& P & \decl{gainWindow}, \decl{windowExists}, \decl{hazardFrontier}\\
+\ref{c:fund}& S & \decl{fundingFrontier}\\
+\ref{t:potential}& C & \decl{billSum}, \decl{loadChange}, \decl{exactPotential}, \decl{descent}, \decl{finiteImprovement}, \decl{pureExists}\\
+\ref{t:atomic}& C & \decl{integerGap}, \decl{atomicSmooth}, \decl{deviationBound}, \decl{atomicPoA}\\
+\ref{e:cross}& C & \decl{crossNash}, \decl{sharpAtomic}\\
+\ref{t:fluid}& C & \decl{fluidSmooth}, \decl{fluidPoA}\\
+\ref{t:envelope}& C, S & \decl{fluidSplit}, \decl{bestSplit}, \decl{fluidEnvelope}, \decl{migrationPeak}\\
+\ref{t:two}& C, S & \decl{twoPhases}, \decl{twoBest}, \decl{twoExtrema}, \decl{twoPeak}\\
+\ref{t:toll}& S & \decl{marginalExpansion}, \decl{tollGap}, \decl{tollOptimal}, \decl{tollRatio}\\
+\ref{t:joint}& S & \decl{inclusiveIR}, \decl{jointTruth}\\
+\ref{t:stable}& S & \decl{stableCluster}\\
+\ref{e:budget}& S & \decl{budgetWitness}\\
+\ref{e:rebate}& S & \decl{rebateBoundary}\\
+\ref{e:tie}& C, S & \decl{sharpFluid}, \decl{migrationTie}, \decl{networkWitness}\\
+\bottomrule
+\end{longtable}
+\endgroup
+
+The formal primitives are menus, rates, payoffs, finite route vectors,
+and inequalities. Expected work is a two-outcome weighted expression.
+The formal two-job extrema are the attaining occupancies and bounds
+on all equilibrium costs, with a separate minimum-cost identity.
+The displayed ratios divide those costs by their common positive
+minimum. The interpretation of resources as devices or memory paths,
+the procurement office, and the timing of a fixed routing credit are
+prose descriptions. No operational scheduler is modeled.
+
+\section{Discussion \& Limitations}
+The payment theorem treats demand and memory as verifiable. A bidder
+who can understate VRAM to enter an otherwise unavailable menu changes
+the feasible set. The proof comparing two allocations in a common set
+would then need an enforcement model. Similarly, the monopoly deficit
+uses service at zero value. Shutting a cluster down or imposing a
+reserve can change the conclusion by changing the allocation rule.
+
+The interruption window requires positive expected useful work and a
+strict surplus for each covered type. Equality at the funding limit
+can be acceptable for a weak savings target. Deadlines, correlated
+failures and the distribution of restart times require a richer
+stochastic model. The covered interval may consist only of its lower
+endpoint. Requiring positive take-up under a continuous distribution
+would require assumptions on its support.
+
+The toll result concerns nonatomic traffic at fixed demand. Atomic
+players change loads on deviation. The bundle witness and the
+two-job tie show why strategy granularity matters. The speed envelopes
+fix both a latency scale and an offload technology. Their equality
+locus is a calibration result for those laws. In particular, changing
+the memory contention slope while keeping device speeds fixed changes
+the economic comparison.
+
+Finally the joint result uses separability. A buyback that changes
+the very demand set used to compute the toll, or an urgency report
+that changes admission rank, couples the incentive constraints.
+The present construction isolates the accounting and participation
+conditions a more general dynamic mechanism would have to address.
+
+\begin{thebibliography}{99}
+\bibitem{myerson} R. B. Myerson. Optimal auction design.
+\emph{Mathematics of Operations Research}, 1981.
+\bibitem{vickrey} W. Vickrey. Counterspeculation, auctions, and
+competitive sealed tenders. \emph{Journal of Finance}, 1961.
+\bibitem{clarke} E. H. Clarke. Multipart pricing of public goods.
+\emph{Public Choice}, 1971.
+\bibitem{groves} T. Groves. Incentives in teams. \emph{Econometrica}, 1973.
+\bibitem{rosenthal} R. W. Rosenthal. A class of games possessing
+pure-strategy Nash equilibria. \emph{International Journal of Game Theory}, 1973.
+\bibitem{wardrop} J. G. Wardrop. Some theoretical aspects of road
+traffic research. \emph{Proceedings of the Institution of Civil Engineers}, 1952.
+\bibitem{ck} G. Christodoulou and E. Koutsoupias.
+\href{https://cgi.di.uoa.gr/~elias/papers/paper-ck05.pdf}{The price of
+anarchy of finite congestion games}. STOC, 2005.
+\bibitem{rt} T. Roughgarden and \'E. Tardos. How bad is selfish routing?
+\emph{Journal of the ACM}, 2002.
+\bibitem{roughgarden} T. Roughgarden. Intrinsic robustness of the price
+of anarchy. STOC, 2009.
+\bibitem{gavel} D. Narayanan et al.
+\href{https://www.usenix.org/system/files/osdi20-narayanan_deepak.pdf}{Heterogeneity-aware
+cluster scheduling policies for deep learning workloads}. OSDI, 2020.
+\bibitem{yi} S. Yi, D. Kondo and A. Andrzejak.
+\href{https://spotckpt.sourceforge.net/spotckptB.pdf}{Reducing costs of
+spot instances via checkpointing in the Amazon Elastic Compute Cloud}.
+IEEE CLOUD, 2010.
+\end{thebibliography}
+\end{document}
